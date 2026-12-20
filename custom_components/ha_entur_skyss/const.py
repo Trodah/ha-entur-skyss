@@ -7,6 +7,7 @@ CONF_MAX_DEPARTURES = "max_departures"
 
 DEFAULT_MAX_DEPARTURES = 5
 SCAN_INTERVAL_SECONDS = 45  # Entur anbefaler ikke hyppigere enn dette
+MAX_FAILED_UPDATES = 3  # Feil på rad før sensoren blir utilgjengelig
 
 API_URL = "https://api.entur.io/journey-planner/v3/graphql"
 GEOCODER_URL = "https://api.entur.io/geocoder/v1/autocomplete"

@@ -17,11 +17,14 @@ To test locally, copy `custom_components/ha_entur_skyss/` into the `custom_compo
 
 ## Architecture
 
-The integration is a minimal single-platform (sensor) component with no coordinator:
+The integration is a minimal single-platform (sensor) component built on a `DataUpdateCoordinator`:
 
-- `__init__.py` — sets up and tears down config entries, forwards to the `sensor` platform; registers an update listener that reloads the entry when options change
+- `__init__.py` — creates the coordinator (stored in `entry.runtime_data`), sets up and tears down config entries, forwards to the `sensor` platform; registers an update listener that reloads the entry when options change
 - `config_flow.py` — UI-driven setup; validates the stop/quay ID against the Entur API before creating the entry. Also provides `EnturSkyssOptionsFlow`, which lets the user edit display name and max departures after setup without deleting the entry (the stop/quay ID itself is fixed at creation and not editable via options, since it's tied to the entry's `unique_id`)
-- `sensor.py` — `EnturSkysSensor` fetches data directly in `async_update` (no DataUpdateCoordinator); runs every 45 seconds per Entur's recommendation. Reads `stop_name`/`max_departures` from `entry.options` first, falling back to `entry.data`
+- `api.py` — `async_fetch_stop` sends all API requests (used by both config flow and coordinator). Raises `EnturApiError` on any failure; returns `None` only when the ID does not exist
+- `coordinator.py` — fetches departures every 45 seconds per Entur's recommendation. Keeps earlier departures (with recalculated minutes) during short outages and fails on the `MAX_FAILED_UPDATES`-th failure in a row, which makes the sensor unavailable
+- `sensor.py` — `EnturSkyssSensor` exposes the coordinator data. The format of the `departures` attribute is used by the companion card `entur-skyss-card`, so do not change it
+- `stop_name`/`max_departures` are read from `entry.options` first, falling back to `entry.data`
 - `const.py` — all constants including API URL, client name, and config keys
 
 ## Stop ID types
@@ -33,14 +36,14 @@ The integration distinguishes between two query shapes based on the ID:
 | `NSR:StopPlace:` | `stopPlace(id: ...)` | All departures across all quays at a stop |
 | `NSR:Quay:` / `SKY:Quay:` | `quay(id: ...)` | Departures from one specific platform/direction |
 
-Detection is via `":Quay:" in stop_id`. This logic exists in both `config_flow.py` and `sensor.py` — keep them in sync if changed.
+Detection is via `":Quay:" in stop_id`. This logic lives in `api.py`.
 
 ## API details
 
 - Endpoint: `https://api.entur.io/journey-planner/v3/graphql` (no auth required)
-- Required header: `ET-Client-Name: privateperson-ha-entur-skyss`
-- Queries use inline GraphQL strings (not a library); see `sensor.py` for the full query shapes
+- Required header: `ET-Client-Name: privatperson-ha-entur-skyss`
+- Queries use inline GraphQL strings (not a library); see `api.py` and `coordinator.py`
 
 ## Translations
 
-UI strings are in `strings.json` (Norwegian, used by HA) and `translations/en.json` (English). Both must be updated when adding new config fields or error codes.
+Home Assistant only loads custom integration strings from `translations/`: `nb.json` (Norwegian) and `en.json` (English). `strings.json` is a copy of `nb.json`. All three must be updated when adding new config fields or error codes.

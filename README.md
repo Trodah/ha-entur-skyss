@@ -202,10 +202,10 @@ The ID is correctly formatted but doesn't exist in Entur's database. Look it up 
 **"Cannot connect to Entur API"**
 Home Assistant couldn't reach `api.entur.io` while validating the ID. Check your internet connection and DNS, then try again — this is usually transient.
 
-**Sensor shows "unknown" or no departures**
+**Sensor shows "unavailable", "unknown" or no departures**
 1. Check **Settings → System → Logs** for messages from `custom_components.ha_entur_skyss`.
-2. `No stop data for <id>` — the stop/quay ID may no longer be valid, or the API returned nothing for it.
-3. `Entur API error: <status>` or `Connection error to Entur API` — a temporary API/network issue; the sensor will retry on the next update (every 45 seconds).
+2. `No stop data for <id>` in the log — the stop/quay ID may no longer be valid, or the API returned nothing for it.
+3. `Entur API error: ...` — a temporary API/network issue. During short outages the sensor keeps the departures it already has; after three failed updates in a row it becomes "unavailable". It retries every 45 seconds and recovers automatically.
 4. If departures are empty outside of these errors, the stop may simply have no scheduled departures at the moment (e.g. late night).
 
 **Enable debug logging**
