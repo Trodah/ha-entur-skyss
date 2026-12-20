@@ -17,11 +17,13 @@ To test locally, copy `custom_components/ha_entur_skyss/` into the `custom_compo
 
 ## Architecture
 
-The integration is a minimal single-platform (sensor) component with no coordinator:
+The integration is a single-platform (sensor) component with two entry types (`data["type"]`: `departures` — also assumed when missing, for entries made before 1.1.0 — or `trip`):
 
 - `__init__.py` — sets up and tears down config entries, forwards to the `sensor` platform; registers an update listener that reloads the entry when options change
 - `config_flow.py` — UI-driven setup; validates the stop/quay ID against the Entur API before creating the entry. Also provides `EnturSkyssOptionsFlow`, which lets the user edit display name and max departures after setup without deleting the entry (the stop/quay ID itself is fixed at creation and not editable via options, since it's tied to the entry's `unique_id`)
 - `sensor.py` — `EnturSkysSensor` fetches data directly in `async_update` (no DataUpdateCoordinator); runs every 45 seconds per Entur's recommendation. Reads `stop_name`/`max_departures` from `entry.options` first, falling back to `entry.data`
+- `trip.py` — trip (A → B) logic with no HA imports: the GraphQL query and `parse_trips()` (dedupe, critical leg, transfer margins, long wait, ticket, last trip today). Test it against the live API without HA by loading the file with importlib and posting `TRIP_QUERY`
+- Trip entries: config flow is a menu (`user`) → `trip` (name search via the Entur geocoder) → `trip_pick` (select stops + thresholds). `TripCoordinator` in `sensor.py` polls every 2 min and makes one extra search after the last trip when the list ends today (to know if it is the day's last). The `trips` attribute is excluded from the recorder
 - `const.py` — all constants including API URL, client name, and config keys
 
 ## Stop ID types
@@ -43,4 +45,4 @@ Detection is via `":Quay:" in stop_id`. This logic exists in both `config_flow.p
 
 ## Translations
 
-UI strings are in `strings.json` (Norwegian, used by HA) and `translations/en.json` (English). Both must be updated when adding new config fields or error codes.
+UI strings: HA reads `translations/<lang>.json` (`nb.json` Norwegian, `en.json` English); `strings.json` mirrors `nb.json`. Update all three when adding config fields, menu options or error codes.

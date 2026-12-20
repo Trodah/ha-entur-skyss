@@ -2,6 +2,13 @@
   "config": {
     "step": {
       "user": {
+        "title": "What do you want to add?",
+        "menu_options": {
+          "departures": "Departure board for one stop",
+          "trip": "Trip from A to B"
+        }
+      },
+      "departures": {
         "title": "Add stop or quay",
         "description": "Use an NSR stop ID (e.g. NSR:StopPlace:62356) for all platforms, or a specific quay ID (e.g. NSR:Quay:53118 or SKY:Quay:12010204).",
         "data": {
@@ -9,25 +16,59 @@
           "stop_name": "Display name (optional)",
           "max_departures": "Number of departures to show"
         }
+      },
+      "trip": {
+        "title": "Trip from A to B",
+        "description": "Type the stop names, e.g. \"Værnes\" and \"Rissa skysstasjon\". You pick the right match in the next step. An NSR:StopPlace ID also works.",
+        "data": {
+          "from_query": "From",
+          "to_query": "To"
+        }
+      },
+      "trip_pick": {
+        "title": "Pick stops",
+        "description": "Tight change: the margin after walking is below the limit. Long wait: you wait at least this long at a change. Ticket: warns when the last boarding is after the ticket has expired.",
+        "data": {
+          "from_id": "From",
+          "to_id": "To",
+          "name": "Display name (optional)",
+          "max_trips": "Number of trips to show",
+          "tight_minutes": "Tight change below (min)",
+          "long_wait_minutes": "Long wait from (min)",
+          "ticket_minutes": "Ticket valid for (min, 0 = off)"
+        }
       }
     },
     "error": {
       "invalid_stop_id": "Invalid ID. Must start with NSR:StopPlace:, NSR:Quay: or SKY:Quay:",
       "cannot_connect": "Cannot connect to Entur API. Please try again.",
-      "stop_not_found": "No stop found with this ID."
+      "stop_not_found": "No stop found with this ID.",
+      "no_stops_found": "No stop found with this name.",
+      "same_stop": "From and to cannot be the same stop."
     },
     "abort": {
-      "already_configured": "This stop is already configured."
+      "already_configured": "This is already configured."
     }
   },
   "options": {
     "step": {
-      "init": {
+      "departures": {
         "title": "Update settings",
         "description": "Update the display name or number of departures for this stop. The stop ID cannot be changed here — add a new integration to monitor a different stop.",
         "data": {
           "stop_name": "Display name (optional)",
           "max_departures": "Number of departures to show"
+        }
+      },
+      "trip": {
+        "title": "Update trip",
+        "description": "The stops cannot be changed here — add a new trip for another route.",
+        "data": {
+          "name": "Display name",
+          "max_trips": "Number of trips to show",
+          "tight_minutes": "Tight change below (min)",
+          "long_wait_minutes": "Long wait from (min)",
+          "ticket_minutes": "Ticket valid for (min, 0 = off)"
         }
       }
     }

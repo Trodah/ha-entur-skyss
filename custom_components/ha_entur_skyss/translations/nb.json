@@ -1,0 +1,76 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Hva vil du legge til?",
+        "menu_options": {
+          "departures": "Avgangstavle for ett stoppested",
+          "trip": "Reise fra A til B"
+        }
+      },
+      "departures": {
+        "title": "Legg til stoppested eller quay",
+        "description": "Bruk NSR-ID for hele stoppet (f.eks. NSR:StopPlace:62356) eller en spesifikk plattform (f.eks. NSR:Quay:53118 eller SKY:Quay:12010204).",
+        "data": {
+          "stop_id": "Stopp- eller quay-ID",
+          "stop_name": "Visningsnavn (valgfritt)",
+          "max_departures": "Antall avganger å vise"
+        }
+      },
+      "trip": {
+        "title": "Reise fra A til B",
+        "description": "Skriv navnet på holdeplassene, f.eks. «Værnes» og «Rissa skysstasjon». Du velger riktig treff i neste steg. NSR:StopPlace-ID fungerer også.",
+        "data": {
+          "from_query": "Fra",
+          "to_query": "Til"
+        }
+      },
+      "trip_pick": {
+        "title": "Velg holdeplasser",
+        "description": "Stramt bytte: margin etter gange er mindre enn grensen. Lang venting: du blir stående minst så lenge ved et bytte. Billett: varsler når siste påstigning er etter at billetten har gått ut.",
+        "data": {
+          "from_id": "Fra",
+          "to_id": "Til",
+          "name": "Visningsnavn (valgfritt)",
+          "max_trips": "Antall reiser å vise",
+          "tight_minutes": "Stramt bytte under (min)",
+          "long_wait_minutes": "Lang venting fra (min)",
+          "ticket_minutes": "Billett gyldig (min, 0 = av)"
+        }
+      }
+    },
+    "error": {
+      "invalid_stop_id": "Ugyldig ID. Må starte med NSR:StopPlace:, NSR:Quay: eller SKY:Quay:",
+      "cannot_connect": "Kan ikke koble til Entur API. Prøv igjen.",
+      "stop_not_found": "Fant ikke stoppested med denne ID-en.",
+      "no_stops_found": "Fant ingen holdeplass med dette navnet.",
+      "same_stop": "Fra og til kan ikke være samme holdeplass."
+    },
+    "abort": {
+      "already_configured": "Dette er allerede lagt til."
+    }
+  },
+  "options": {
+    "step": {
+      "departures": {
+        "title": "Endre innstillinger",
+        "description": "Oppdater visningsnavn eller antall avganger for dette stoppestedet. Stopp-ID kan ikke endres her — legg til en ny integrasjon for å overvåke et annet stoppested.",
+        "data": {
+          "stop_name": "Visningsnavn (valgfritt)",
+          "max_departures": "Antall avganger å vise"
+        }
+      },
+      "trip": {
+        "title": "Endre reise",
+        "description": "Holdeplassene kan ikke endres her — legg til en ny reise for en annen strekning.",
+        "data": {
+          "name": "Visningsnavn",
+          "max_trips": "Antall reiser å vise",
+          "tight_minutes": "Stramt bytte under (min)",
+          "long_wait_minutes": "Lang venting fra (min)",
+          "ticket_minutes": "Billett gyldig (min, 0 = av)"
+        }
+      }
+    }
+  }
+}
