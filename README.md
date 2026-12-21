@@ -1,6 +1,6 @@
 # ha-entur-skyss
 
-> **🇳🇴 Norsk oppsummering:** Denne Home Assistant-integrasjonen viser sanntids avgangstider fra [Entur](https://entur.no) sitt API. Utviklet og testet med [Skyss](https://www.skyss.no) i Bergen, men fungerer med alle norske holdeplasser i Entur-nettverket. Installeres enkelt via HACS med et moderne UI-oppsett (ingen YAML nødvendig for selve integrasjonen), og viser linjenummer, destinasjon og minutter til avgang — oppdatert hvert 45. sekund. Se seksjonen [Template sensors](#template-sensors) lenger ned for hvordan du kan lage kombinerte sensorer for dashboard eller talemeldinger.
+> **🇳🇴 Norsk oppsummering:** Denne Home Assistant-integrasjonen viser sanntids avgangstider fra [Entur](https://entur.no) sitt API. Utviklet og testet med [Skyss](https://www.skyss.no) i Bergen, men fungerer med alle norske holdeplasser i Entur-nettverket. Installeres enkelt via HACS med et moderne UI-oppsett (ingen YAML nødvendig for selve integrasjonen), og viser linjenummer, destinasjon og minutter til avgang — oppdatert hvert 45. sekund. Se seksjonen [Template sensors](#template-sensors) lenger ned for hvordan du kan lage kombinerte sensorer for dashboard eller talemeldinger. Vil du ha en ferdig avgangstavle på nettbrett, finnes det et eget dashboardkort: [Entur Skyss Card](https://github.com/Trodah/entur-skyss-card).
 
 Home Assistant integration for real-time departures via the [Entur](https://entur.no) API. Developed and tested with [Skyss](https://www.skyss.no) in Bergen, but works with any Norwegian stop in the Entur network.
 
@@ -71,7 +71,26 @@ Display name and number of departures can be changed at any time without deletin
 
 ### Dashboard cards
 
-Replace the entity ID with your own (find it under **Developer Tools → States**).
+#### Entur Skyss Card (companion card)
+
+[Entur Skyss Card](https://github.com/Trodah/entur-skyss-card) is a full-screen departure board made for this integration, built for wall-mounted tablets. Enter your walking time to the stop, and it counts down to when you need to leave. It has five themes and a visual card editor.
+
+[![Entur Skyss Card](https://raw.githubusercontent.com/Trodah/entur-skyss-card/main/docs/modern.png)](https://github.com/Trodah/entur-skyss-card)
+
+The card is installed separately: in HACS, go to **⋮ → Custom repositories**, add `https://github.com/Trodah/entur-skyss-card` with type **Dashboard**, then install **Entur Skyss Card** and reload the browser.
+
+```yaml
+type: custom:entur-skyss-card
+entity: sensor.entur_bergen_busstasjon
+walk_minutes: 5
+fullscreen: true
+```
+
+See the [card's README](https://github.com/Trodah/entur-skyss-card#configuration) for all options.
+
+#### Other card examples
+
+The examples below use standard or Mushroom cards. Replace the entity ID with your own (find it under **Developer Tools → States**).
 
 #### Markdown table card
 
