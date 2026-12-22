@@ -4,14 +4,19 @@ from __future__ import annotations
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 
-from .coordinator import EnturSkyssCoordinator
+from .const import CONF_TYPE, TYPE_TRIP
+from .coordinator import EnturSkyssCoordinator, TripCoordinator
 
 PLATFORMS = ["sensor"]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up Entur Skyss from a config entry."""
-    coordinator = EnturSkyssCoordinator(hass, entry)
+    # Entries made before trips existed have no type and are departure boards
+    if entry.data.get(CONF_TYPE) == TYPE_TRIP:
+        coordinator = TripCoordinator(hass, entry)
+    else:
+        coordinator = EnturSkyssCoordinator(hass, entry)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 

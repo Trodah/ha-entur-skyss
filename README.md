@@ -1,6 +1,6 @@
 # ha-entur-skyss
 
-> **🇳🇴 Norsk oppsummering:** Denne Home Assistant-integrasjonen viser sanntids avgangstider fra [Entur](https://entur.no) sitt API. Utviklet og testet med [Skyss](https://www.skyss.no) i Bergen, men fungerer med alle norske holdeplasser i Entur-nettverket. Installeres enkelt via HACS med et moderne UI-oppsett (ingen YAML nødvendig for selve integrasjonen), og viser linjenummer, destinasjon og minutter til avgang — oppdatert hvert 45. sekund. Se seksjonen [Template sensors](#template-sensors) lenger ned for hvordan du kan lage kombinerte sensorer for dashboard eller talemeldinger. Vil du ha en ferdig avgangstavle på nettbrett, finnes det et eget dashboardkort: [Entur Skyss Card](https://github.com/Trodah/entur-skyss-card).
+> **🇳🇴 Norsk oppsummering:** Denne Home Assistant-integrasjonen viser sanntids avgangstider fra [Entur](https://entur.no) sitt API. Utviklet og testet med [Skyss](https://www.skyss.no) i Bergen, men fungerer med alle norske holdeplasser i Entur-nettverket. Installeres enkelt via HACS med et moderne UI-oppsett (ingen YAML nødvendig for selve integrasjonen), og viser linjenummer, destinasjon og minutter til avgang — oppdatert hvert 45. sekund. Nytt i 1.2.0: **reise fra A til B** — søk opp to holdeplasser, og sensoren viser neste reiser med bytter, varsler om stramme bytter og lang venting, finner den kritiske avgangen (f.eks. hurtigbåten) og sier fra når det er siste mulighet i dag. Se seksjonen [Template sensors](#template-sensors) lenger ned for hvordan du kan lage kombinerte sensorer for dashboard eller talemeldinger. Vil du ha en ferdig avgangstavle på nettbrett, finnes det et eget dashboardkort: [Entur Skyss Card](https://github.com/Trodah/entur-skyss-card).
 
 Home Assistant integration for real-time departures via the [Entur](https://entur.no) API. Developed and tested with [Skyss](https://www.skyss.no) in Bergen, but works with any Norwegian stop in the Entur network.
 
@@ -10,6 +10,7 @@ Home Assistant integration for real-time departures via the [Entur](https://entu
 - Supports both full stops (`NSR:StopPlace:`) and individual platforms (`NSR:Quay:`, `SKY:Quay:`)
 - Shows line number, destination and minutes until departure
 - Configurable number of departures (1–20)
+- **Trips from A to B** (new in 1.2.0): next journeys with changes, tight changes, long waits and ticket validity — see [Trips](#trips-from-a-to-b)
 - Automatically fetches stop name from the Entur API
 - Updates every 45 seconds (as recommended by Entur)
 - Supports multiple stops — add as many as you need
@@ -68,6 +69,33 @@ Valid ID formats:
 #### Changing settings
 
 Display name and number of departures can be changed at any time without deleting the integration: go to **Settings → Devices & Services → Entur Skyss**, click the stop you want to change, and select **Configure**. The stop/quay ID itself cannot be changed here — to monitor a different stop, add a new integration instance.
+
+### Trips from A to B
+
+Add the integration again and choose **Trip from A to B**. Type the stop names (e.g. `Værnes` and `Rissa skysstasjon`), then pick the right matches. The sensor (`sensor.entur_reise_<name>`) updates every 2 minutes; its state is minutes until the next trip starts.
+
+| Setting | Default | Meaning |
+|---|---|---|
+| Number of trips | 5 | Trips listed in the `trips` attribute |
+| Tight change below | 5 min | A change is *tight* when the margin after walking is below this |
+| Long wait from | 30 min | A change is a *long wait* when you stand still at least this long |
+| Ticket valid for | 0 (off) | Warns when the last boarding happens after the ticket has expired |
+
+Attributes: `from`, `to`, `next_start`, `next_trip_today` and `trips`. Each trip has:
+
+| Field | Description |
+|---|---|
+| `start`, `end`, `duration`, `changes` | Times (ISO), minutes, number of changes |
+| `legs` | Each vehicle leg: `mode`, `line`, `operator`, `from`, `to`, `departure_time`, `arrival_time`, `delay`, `realtime`, `cancelled`, `situations` |
+| `transfers` | Each change: `at`, `wait`, `walk`, `margin` (wait minus walking) |
+| `critical_leg` | Index in `legs` of the departure the trip hinges on: the vehicle shared by most suggested trips, rarer modes (boat, train) winning ties |
+| `tight`, `min_margin` | A change is tighter than the limit / the smallest margin |
+| `long_wait`, `longest_wait` | A change waits longer than the limit / `{at, minutes}` |
+| `ticket_needed`, `ticket_too_short` | Minutes from first to last boarding / longer than the ticket |
+| `last_today` | This is the last trip today |
+| `cancelled`, `situations` | Any leg cancelled / disruption messages |
+
+Trips arriving at the same time are merged into the one that leaves last (least waiting); if that one has a tight change, the latest safe alternative is kept too. The `trips` attribute is not stored in the recorder.
 
 ### Dashboard cards
 

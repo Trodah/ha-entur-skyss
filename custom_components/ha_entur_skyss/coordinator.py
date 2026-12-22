@@ -10,14 +10,26 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util import dt as dt_util
 
-from .api import EnturApiError, async_fetch_stop
+from . import trip
+from .api import EnturApiError, async_fetch_stop, async_fetch_trips
 from .const import (
+    CONF_FROM_ID,
+    CONF_LONG_WAIT_MINUTES,
     CONF_MAX_DEPARTURES,
+    CONF_MAX_TRIPS,
     CONF_STOP_ID,
+    CONF_TICKET_MINUTES,
+    CONF_TIGHT_MINUTES,
+    CONF_TO_ID,
+    DEFAULT_LONG_WAIT_MINUTES,
     DEFAULT_MAX_DEPARTURES,
+    DEFAULT_MAX_TRIPS,
+    DEFAULT_TICKET_MINUTES,
+    DEFAULT_TIGHT_MINUTES,
     DOMAIN,
     MAX_FAILED_UPDATES,
     SCAN_INTERVAL_SECONDS,
+    TRIP_SCAN_INTERVAL_SECONDS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -105,3 +117,66 @@ class EnturSkyssCoordinator(DataUpdateCoordinator[list[dict[str, Any]]]):
             return _parse_departures(stop)
         except (KeyError, TypeError, ValueError) as err:
             raise EnturApiError(f"Unexpected response format: {err!r}") from err
+
+
+def _opt(entry: ConfigEntry, key: str, default: Any) -> Any:
+    """Options override the values given at setup."""
+    return entry.options.get(key, entry.data.get(key, default))
+
+
+class TripCoordinator(DataUpdateCoordinator[dict[str, Any]]):
+    """Fetch trips from A to B and turn them into sensor data (see trip.py)."""
+
+    def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
+        """Initialize the coordinator."""
+        self._from_id: str = entry.data[CONF_FROM_ID]
+        self._to_id: str = entry.data[CONF_TO_ID]
+        self._settings = {
+            "tight_minutes": _opt(entry, CONF_TIGHT_MINUTES, DEFAULT_TIGHT_MINUTES),
+            "long_wait_minutes": _opt(entry, CONF_LONG_WAIT_MINUTES, DEFAULT_LONG_WAIT_MINUTES),
+            "ticket_minutes": _opt(entry, CONF_TICKET_MINUTES, DEFAULT_TICKET_MINUTES),
+            "max_trips": _opt(entry, CONF_MAX_TRIPS, DEFAULT_MAX_TRIPS),
+        }
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} trip {self._from_id} → {self._to_id}",
+            update_interval=timedelta(seconds=TRIP_SCAN_INTERVAL_SECONDS),
+        )
+
+    async def _query(self, when: str | None, num: int) -> dict[str, Any]:
+        variables = {
+            "from": self._from_id,
+            "to": self._to_id,
+            "num": num,
+            "window": trip.SEARCH_WINDOW_MINUTES,
+            "when": when,
+        }
+        return await async_fetch_trips(self.hass, trip.TRIP_QUERY, variables)
+
+    async def _async_update_data(self) -> dict[str, Any]:
+        """Fetch trips; one extra search tells if the last one is the day's last."""
+        now = dt_util.now()
+        try:
+            data = await self._query(None, trip.QUERY_PATTERNS)
+            result = trip.parse_trips(data, now, **self._settings)
+
+            last = trip.needs_later_check(result, now)
+            if last:
+                after = (datetime.fromisoformat(last) + timedelta(minutes=1)).isoformat()
+                later = await self._query(after, 3)
+                result = trip.parse_trips(
+                    data,
+                    now,
+                    later_checked=True,
+                    later_start=trip.first_start(later),
+                    **self._settings,
+                )
+        except EnturApiError as err:
+            raise UpdateFailed(f"Entur API error: {err}") from err
+        except (KeyError, TypeError, ValueError) as err:
+            raise UpdateFailed(f"Unexpected response format: {err!r}") from err
+
+        result["settings"] = dict(self._settings)
+        return result

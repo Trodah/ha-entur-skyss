@@ -17,14 +17,16 @@ To test locally, copy `custom_components/ha_entur_skyss/` into the `custom_compo
 
 ## Architecture
 
-The integration is a minimal single-platform (sensor) component built on a `DataUpdateCoordinator`:
+The integration is a single-platform (sensor) component built on `DataUpdateCoordinator`, with two entry types (`data["type"]`: `departures` — also assumed when missing, for entries made before 1.2.0 — or `trip`):
 
-- `__init__.py` — creates the coordinator (stored in `entry.runtime_data`), sets up and tears down config entries, forwards to the `sensor` platform; registers an update listener that reloads the entry when options change
+- `__init__.py` — creates the coordinator for the entry type (`EnturSkyssCoordinator` or `TripCoordinator`, stored in `entry.runtime_data`), sets up and tears down config entries, forwards to the `sensor` platform; registers an update listener that reloads the entry when options change
 - `config_flow.py` — UI-driven setup; validates the stop/quay ID against the Entur API before creating the entry. Also provides `EnturSkyssOptionsFlow`, which lets the user edit display name and max departures after setup without deleting the entry (the stop/quay ID itself is fixed at creation and not editable via options, since it's tied to the entry's `unique_id`)
-- `api.py` — `async_fetch_stop` sends all API requests (used by both config flow and coordinator). Raises `EnturApiError` on any failure; returns `None` only when the ID does not exist
-- `coordinator.py` — fetches departures every 45 seconds per Entur's recommendation. Keeps earlier departures (with recalculated minutes) during short outages and fails on the `MAX_FAILED_UPDATES`-th failure in a row, which makes the sensor unavailable
-- `sensor.py` — `EnturSkyssSensor` exposes the coordinator data. The format of the `departures` attribute is used by the companion card `entur-skyss-card`, so do not change it
-- `stop_name`/`max_departures` are read from `entry.options` first, falling back to `entry.data`
+- `api.py` — sends all API requests: `async_fetch_stop` (stop/quay fields), `async_fetch_trips` (trip query) and `async_search_stops` (geocoder name search). All raise `EnturApiError` on any failure; `async_fetch_stop` returns `None` only when the ID does not exist
+- `coordinator.py` — `EnturSkyssCoordinator` fetches departures every 45 seconds per Entur's recommendation. Keeps earlier departures (with recalculated minutes) during short outages and fails on the `MAX_FAILED_UPDATES`-th failure in a row, which makes the sensor unavailable. `TripCoordinator` polls trips every 2 min and makes one extra search after the last trip when the list ends today (to know if it is the day's last)
+- `sensor.py` — `EnturSkyssSensor` and `TripSensor` expose the coordinator data. The format of the `departures` attribute is used by the companion card `entur-skyss-card`, so do not change it. The `trips` attribute is excluded from the recorder
+- `trip.py` — trip (A → B) logic with no HA imports: the GraphQL query and `parse_trips()` (dedupe, critical leg, transfer margins, long wait, ticket, last trip today). Test it against the live API without HA by loading the file with importlib and posting `TRIP_QUERY`
+- Trip entries: config flow is a menu (`user`) → `trip` (name search via the Entur geocoder) → `trip_pick` (select stops + thresholds)
+- Settings are read from `entry.options` first, falling back to `entry.data`
 - `const.py` — all constants including API URL, client name, and config keys
 
 ## Stop ID types
@@ -46,4 +48,4 @@ Detection is via `":Quay:" in stop_id`. This logic lives in `api.py`.
 
 ## Translations
 
-Home Assistant only loads custom integration strings from `translations/`: `nb.json` (Norwegian) and `en.json` (English). `strings.json` is a copy of `nb.json`. All three must be updated when adding new config fields or error codes.
+Home Assistant only loads custom integration strings from `translations/`: `nb.json` (Norwegian) and `en.json` (English). `strings.json` is a copy of `nb.json`. All three must be updated when adding config fields, menu options or error codes.
