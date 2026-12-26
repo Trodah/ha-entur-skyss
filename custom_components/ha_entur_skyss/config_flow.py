@@ -15,7 +15,12 @@ from homeassistant.helpers.selector import (
     SelectSelectorMode,
 )
 
-from .api import EnturApiError, async_fetch_stop, async_search_stops
+from .api import (
+    EnturApiError,
+    async_fetch_platforms,
+    async_fetch_stop,
+    async_search_stops,
+)
 from .const import (
     CONF_FROM_ID,
     CONF_FROM_NAME,
@@ -42,6 +47,9 @@ from .const import (
 
 VALID_PREFIXES = ("NSR:StopPlace:", "NSR:Quay:", "SKY:Quay:")
 
+CONF_STOP_QUERY = "stop_query"
+CONF_PLATFORM = "platform"
+WHOLE_STOP = "whole_stop"  # translated under selector.platform
 CONF_FROM_QUERY = "from_query"
 CONF_TO_QUERY = "to_query"
 
@@ -81,6 +89,9 @@ class EnturSkyssConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     def __init__(self) -> None:
         """Initialize the flow."""
+        self._stops: list[dict] = []
+        self._stop: dict = {}
+        self._platforms: list[dict] = []
         self._from_stops: list[dict] = []
         self._to_stops: list[dict] = []
 
@@ -103,58 +114,136 @@ class EnturSkyssConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_departures(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Departure board for one stop or quay."""
+        """Departure board, step 1: search for the stop by name or ID."""
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            stop_id = user_input[CONF_STOP_ID].strip()
-
-            if not any(stop_id.startswith(p) for p in VALID_PREFIXES):
-                errors[CONF_STOP_ID] = "invalid_stop_id"
+            query = user_input[CONF_STOP_QUERY].strip()
+            is_id = query.startswith(VALID_PREFIXES)
+            if not is_id and query.upper().startswith(("NSR:", "SKY:")):
+                errors[CONF_STOP_QUERY] = "invalid_stop_id"
+            elif not query:
+                errors[CONF_STOP_QUERY] = "no_stops_found"
             else:
                 try:
-                    stop = await async_fetch_stop(self.hass, stop_id, "name")
+                    if ":Quay:" in query and is_id:
+                        quay = await async_fetch_stop(self.hass, query, "name")
+                        self._stops = (
+                            [{"id": query, "name": quay.get("name") or query}]
+                            if quay
+                            else []
+                        )
+                    else:
+                        self._stops = await async_search_stops(self.hass, query)
+
+                    if len(self._stops) == 1:
+                        await self._async_select_stop(self._stops[0]["id"])
                 except EnturApiError:
                     errors["base"] = "cannot_connect"
                 else:
-                    if stop is None:
-                        errors[CONF_STOP_ID] = "stop_not_found"
-                    else:
-                        stop_name = (
-                            user_input.get(CONF_STOP_NAME, "").strip()
-                            or stop.get("name")
-                            or stop_id
-                        )
-
-                        await self.async_set_unique_id(stop_id)
-                        self._abort_if_unique_id_configured()
-
-                        return self.async_create_entry(
-                            title=stop_name,
-                            data={
-                                CONF_TYPE: TYPE_DEPARTURES,
-                                CONF_STOP_ID: stop_id,
-                                CONF_STOP_NAME: stop_name,
-                                CONF_MAX_DEPARTURES: user_input.get(
-                                    CONF_MAX_DEPARTURES, DEFAULT_MAX_DEPARTURES
-                                ),
-                            },
-                        )
+                    if len(self._stops) == 1:
+                        return await self.async_step_departures_settings()
+                    if self._stops:
+                        return await self.async_step_departures_pick()
+                    errors[CONF_STOP_QUERY] = (
+                        "stop_not_found" if is_id else "no_stops_found"
+                    )
 
         schema = vol.Schema(
             {
-                vol.Required(CONF_STOP_ID): str,
-                vol.Optional(CONF_STOP_NAME): str,
-                vol.Optional(
-                    CONF_MAX_DEPARTURES, default=DEFAULT_MAX_DEPARTURES
-                ): vol.All(int, vol.Range(min=1, max=20)),
+                vol.Required(
+                    CONF_STOP_QUERY, default=(user_input or {}).get(CONF_STOP_QUERY, "")
+                ): str,
             }
+        )
+        return self.async_show_form(
+            step_id="departures", data_schema=schema, errors=errors
+        )
+
+    async def _async_select_stop(self, stop_id: str) -> None:
+        """Remember the chosen stop and look up its platforms."""
+        self._stop = next(s for s in self._stops if s["id"] == stop_id)
+        self._platforms = (
+            []
+            if ":Quay:" in stop_id
+            else await async_fetch_platforms(self.hass, stop_id)
+        )
+
+    async def async_step_departures_pick(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Departure board, step 2: pick the stop when several match."""
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            try:
+                await self._async_select_stop(user_input[CONF_STOP_ID])
+            except EnturApiError:
+                errors["base"] = "cannot_connect"
+            else:
+                return await self.async_step_departures_settings()
+
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_STOP_ID,
+                    default=(user_input or {}).get(CONF_STOP_ID, self._stops[0]["id"]),
+                ): _stop_select(self._stops),
+            }
+        )
+        return self.async_show_form(
+            step_id="departures_pick", data_schema=schema, errors=errors
+        )
+
+    async def async_step_departures_settings(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Departure board, step 3: direction, name and number of departures."""
+        if user_input is not None:
+            chosen = next(
+                (p for p in self._platforms if p["id"] == user_input.get(CONF_PLATFORM)),
+                self._stop,
+            )
+            stop_name = user_input.get(CONF_STOP_NAME, "").strip() or chosen["name"]
+
+            await self.async_set_unique_id(chosen["id"])
+            self._abort_if_unique_id_configured()
+
+            return self.async_create_entry(
+                title=stop_name,
+                data={
+                    CONF_TYPE: TYPE_DEPARTURES,
+                    CONF_STOP_ID: chosen["id"],
+                    CONF_STOP_NAME: stop_name,
+                    CONF_MAX_DEPARTURES: user_input[CONF_MAX_DEPARTURES],
+                },
+            )
+
+        fields: dict[Any, Any] = {}
+        # With a single platform there is no direction to choose
+        if len(self._platforms) > 1:
+            fields[vol.Required(CONF_PLATFORM, default=WHOLE_STOP)] = SelectSelector(
+                SelectSelectorConfig(
+                    options=[
+                        SelectOptionDict(value=WHOLE_STOP, label="Whole stop"),
+                        *(
+                            SelectOptionDict(value=p["id"], label=p["label"])
+                            for p in self._platforms
+                        ),
+                    ],
+                    mode=SelectSelectorMode.DROPDOWN,
+                    translation_key=CONF_PLATFORM,
+                )
+            )
+        fields[vol.Optional(CONF_STOP_NAME)] = str
+        fields[vol.Optional(CONF_MAX_DEPARTURES, default=DEFAULT_MAX_DEPARTURES)] = (
+            vol.All(int, vol.Range(min=1, max=20))
         )
 
         return self.async_show_form(
-            step_id="departures",
-            data_schema=schema,
-            errors=errors,
+            step_id="departures_settings",
+            data_schema=vol.Schema(fields),
+            description_placeholders={"stop": self._stop["name"]},
         )
 
     async def async_step_trip(

@@ -9,10 +9,24 @@
         }
       },
       "departures": {
-        "title": "Add stop or quay",
-        "description": "Use an NSR stop ID (e.g. NSR:StopPlace:62356) for all platforms, or a specific quay ID (e.g. NSR:Quay:53118 or SKY:Quay:12010204).",
+        "title": "Find your stop",
+        "description": "Type the name of the stop, e.g. \"Bergen busstasjon\". An ID from Entur (NSR:StopPlace, NSR:Quay or SKY:Quay) also works.",
         "data": {
-          "stop_id": "Stop or quay ID",
+          "stop_query": "Stop"
+        }
+      },
+      "departures_pick": {
+        "title": "Pick the stop",
+        "description": "Several stops match your search. Pick the right one.",
+        "data": {
+          "stop_id": "Stop"
+        }
+      },
+      "departures_settings": {
+        "title": "Departures from {stop}",
+        "description": "Choose one direction, or show all departures from the stop. To follow each direction separately, add the stop once more.",
+        "data": {
+          "platform": "Direction or platform",
           "stop_name": "Display name (optional)",
           "max_departures": "Number of departures to show"
         }
@@ -70,6 +84,13 @@
           "long_wait_minutes": "Long wait from (min)",
           "ticket_minutes": "Ticket valid for (min, 0 = off)"
         }
+      }
+    }
+  },
+  "selector": {
+    "platform": {
+      "options": {
+        "whole_stop": "Whole stop (all directions)"
       }
     }
   }

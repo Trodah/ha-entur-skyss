@@ -6,7 +6,7 @@
 
 > **🇳🇴 Norsk oppsummering:** Se når neste buss går, rett i Home Assistant. Legg inn holdeplassene du bruker, så får du én sensor per holdeplass med linjenummer, destinasjon og minutter til avgang — i sanntid fra [Entur](https://entur.no), oppdatert hvert 45. sekund. Fungerer for alle norske holdeplasser, f.eks. med [Skyss](https://www.skyss.no) i Vestland og [AtB](https://www.atb.no) i Trøndelag. Installeres via HACS og settes opp i brukergrensesnittet, uten YAML.
 >
-> **Kom i gang:** Finn holdeplassens ID på [stoppested.entur.org](https://stoppested.entur.org), gå til **Innstillinger → Enheter og tjenester → Legg til integrasjon → Entur Skyss**, velg **Avgangstavle for ett stoppested** og lim inn ID-en. Gjenta for hver holdeplass. Vil du ha en ferdig avgangstavle på nettbrett, finnes dashboardkortet [Entur Skyss Card](https://github.com/Trodah/entur-skyss-card).
+> **Kom i gang:** Gå til **Innstillinger → Enheter og tjenester → Legg til integrasjon → Entur Skyss**, velg **Avgangstavle for ett stoppested** og skriv navnet på holdeplassen. Velg retning hvis du vil, og gjenta for hver holdeplass. Vil du ha en ferdig avgangstavle på nettbrett, finnes dashboardkortet [Entur Skyss Card](https://github.com/Trodah/entur-skyss-card).
 >
 > Trenger du mer, kan du også følge en [reise fra A til B](#trips-from-a-to-b) med bytter.
 
@@ -22,8 +22,8 @@ Despite the name, the integration is not limited to Skyss. It was developed with
 ### Quick start
 
 1. [Install](#installation) the integration from HACS and restart Home Assistant
-2. Find the ID of your stop at [stoppested.entur.org](https://stoppested.entur.org), e.g. `NSR:StopPlace:62356` ([more about IDs](#finding-your-stop-id))
-3. Go to **Settings → Devices & Services → Add Integration → Entur Skyss**, choose **Departure board for one stop** and paste the ID
+2. Go to **Settings → Devices & Services → Add Integration → Entur Skyss** and choose **Departure board for one stop**
+3. Type the name of your stop, and choose a direction if you only want one
 4. Repeat for every stop you want to follow
 5. Show the departures on your [dashboard](#dashboard-cards)
 
@@ -32,6 +32,7 @@ The sensor's state is the number of minutes until the next departure. The list o
 ### Features
 
 - Next departures in real time, with line number, destination and minutes left
+- Search for stops by name (new in 1.3.0), no IDs to look up
 - As many stops as you need, one sensor for each
 - A whole stop, or just one platform if you only want one direction
 - 1–20 departures per stop
@@ -69,27 +70,23 @@ All three work great together!
 
 ### Configuration
 
-1. Go to **Settings → Devices & Services → Add Integration**
-2. Search for **Entur Skyss**
-3. Choose **Departure board for one stop**
-4. Enter the ID of your stop or platform. Display name and number of departures are optional
-5. Repeat for each stop you want to follow
+1. Go to **Settings → Devices & Services → Add Integration** and search for **Entur Skyss**
+2. Choose **Departure board for one stop**
+3. Type the name of the stop, and pick the right one if several match
+4. Choose a direction or platform, or keep **Whole stop** to see all departures. Display name and number of departures are optional
+5. Repeat for each stop or direction you want to follow
 
-Valid ID formats:
+> **Tip:** Each direction shows where it goes, e.g. "→ Fyllingsdalen terminal, Bergen busstasjon (22, 50E)". The destinations are taken from the coming week's departures.
+
+#### Using a stop ID
+
+You can also paste an ID instead of a name. Look it up at [stoppested.entur.org](https://stoppested.entur.org).
 
 | Format | Example | Description |
 |--------|---------|-------------|
-| `NSR:StopPlace:XXXXX` | `NSR:StopPlace:62356` | Full stop — all departures from all platforms |
+| `NSR:StopPlace:XXXXX` | `NSR:StopPlace:62356` | A whole stop |
 | `NSR:Quay:XXXXX` | `NSR:Quay:53118` | One specific platform (national ID) |
 | `SKY:Quay:XXXXXXXX` | `SKY:Quay:12010204` | One specific platform (Skyss ID) |
-
-> **Tip:** Stops with platforms in multiple directions will return departures from all directions when using `NSR:StopPlace:`. Use a quay ID to filter for a single direction.
-
-#### Finding your stop ID
-
-**Full stops** can be found at [entur.no](https://entur.no) or [stoppested.entur.org](https://stoppested.entur.org). The NSR ID always starts with `NSR:StopPlace:`.
-
-**Platform IDs (quay)** can be found by looking up the stop at [stoppested.entur.org](https://stoppested.entur.org), selecting the correct platform, and copying the quay ID (starts with `NSR:Quay:` or `SKY:Quay:`).
 
 #### Changing settings
 
@@ -250,7 +247,10 @@ Trips arriving at the same time are merged into the one that leaves last (least 
 **"Invalid ID" error when adding the integration**
 The stop/quay ID must start with `NSR:StopPlace:`, `NSR:Quay:` or `SKY:Quay:`. Check for typos or extra spaces.
 
-**"Stop not found"**
+**"No stop found with this name"**
+Check the spelling, or try a shorter part of the name.
+
+**"No stop found with this ID"**
 The ID is correctly formatted but doesn't exist in Entur's database. Look it up again at [stoppested.entur.org](https://stoppested.entur.org) to confirm it's correct.
 
 **"Cannot connect to Entur API"**

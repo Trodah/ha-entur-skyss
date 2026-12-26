@@ -9,10 +9,24 @@
         }
       },
       "departures": {
-        "title": "Legg til stoppested eller quay",
-        "description": "Bruk NSR-ID for hele stoppet (f.eks. NSR:StopPlace:62356) eller en spesifikk plattform (f.eks. NSR:Quay:53118 eller SKY:Quay:12010204).",
+        "title": "Finn holdeplassen",
+        "description": "Skriv navnet på holdeplassen, f.eks. «Bergen busstasjon». En ID fra Entur (NSR:StopPlace, NSR:Quay eller SKY:Quay) fungerer også.",
         "data": {
-          "stop_id": "Stopp- eller quay-ID",
+          "stop_query": "Holdeplass"
+        }
+      },
+      "departures_pick": {
+        "title": "Velg holdeplass",
+        "description": "Flere holdeplasser passer med søket. Velg den riktige.",
+        "data": {
+          "stop_id": "Holdeplass"
+        }
+      },
+      "departures_settings": {
+        "title": "Avganger fra {stop}",
+        "description": "Velg én retning, eller vis alle avganger fra holdeplassen. Skal du følge begge retninger hver for seg, legger du til holdeplassen én gang til.",
+        "data": {
+          "platform": "Retning eller plattform",
           "stop_name": "Visningsnavn (valgfritt)",
           "max_departures": "Antall avganger å vise"
         }
@@ -70,6 +84,13 @@
           "long_wait_minutes": "Lang venting fra (min)",
           "ticket_minutes": "Billett gyldig (min, 0 = av)"
         }
+      }
+    }
+  },
+  "selector": {
+    "platform": {
+      "options": {
+        "whole_stop": "Hele holdeplassen (alle retninger)"
       }
     }
   }

@@ -13,6 +13,21 @@ from .const import API_URL, CLIENT_NAME, GEOCODER_URL
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=15)
 TRIP_REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=30)
 
+# Each line and destination once, a week ahead, to tell platforms apart
+PLATFORM_FIELDS = """
+name
+quays(filterByInUse: true) {
+  id
+  publicCode
+  lines { publicCode }
+  estimatedCalls(
+    numberOfDepartures: 30
+    timeRange: 604800
+    numberOfDeparturesPerLineAndDestinationDisplay: 1
+  ) { destinationDisplay { frontText } }
+}
+"""
+
 
 class EnturApiError(Exception):
     """The Entur API could not be reached or gave an unusable response."""
@@ -117,3 +132,49 @@ async def async_search_stops(hass: HomeAssistant, text: str) -> list[dict[str, s
                 }
             )
     return results
+
+
+def _shorten(values: list[str], limit: int) -> str:
+    """Join the first unique values, with an ellipsis when some are left out."""
+    unique = list(dict.fromkeys(v for v in values if v))
+    return ", ".join(unique[:limit]) + (" …" if len(unique) > limit else "")
+
+
+async def async_fetch_platforms(
+    hass: HomeAssistant, stop_id: str
+) -> list[dict[str, str]]:
+    """List the platforms of a stop place. Returns [{id, name, label}].
+
+    The label says where the platform leads, e.g. "B → Bergen sentrum (1)".
+    """
+    stop = await async_fetch_stop(hass, stop_id, PLATFORM_FIELDS)
+    if stop is None:
+        return []
+
+    platforms = []
+    for quay in stop.get("quays") or []:
+        code = (quay.get("publicCode") or "").strip()
+        destinations = [
+            (call.get("destinationDisplay") or {}).get("frontText")
+            for call in quay.get("estimatedCalls") or []
+        ]
+        destinations = [d for d in destinations if d]
+        lines = _shorten([line.get("publicCode") for line in quay.get("lines") or []], 5)
+
+        label = " → ".join(part for part in (code, _shorten(destinations, 3)) if part)
+        label = label or quay["id"]
+        if destinations and not code:
+            label = f"→ {label}"
+        if lines:
+            label = f"{label} ({lines})"
+
+        name = stop.get("name") or stop_id
+        if code:
+            name = f"{name} {code}"
+        elif destinations:
+            name = f"{name} – {destinations[0]}"
+        # Platforms without departures the next week go last
+        order = (not destinations, not code.isdigit(), int(code) if code.isdigit() else 0, code)
+        platforms.append((order, {"id": quay["id"], "name": name, "label": label}))
+
+    return [platform for _, platform in sorted(platforms, key=lambda item: item[0])]
