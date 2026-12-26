@@ -1,6 +1,7 @@
 {
   "domain": "ha_entur_skyss",
   "name": "Entur Skyss",
+  "categories": ["vehicles_transport.public_transport"],
   "codeowners": ["@Trodah"],
   "config_flow": true,
   "documentation": "https://github.com/Trodah/ha-entur-skyss",
