@@ -33,7 +33,7 @@ query ($from: String!, $to: String!, $num: Int!, $window: Int!, $when: DateTime)
         toPlace { name }
         serviceJourney { id }
         fromEstimatedCall { cancellation destinationDisplay { frontText } }
-        situations { summary { value language } }
+        situations { summary { value language } description { value language } }
       }
     }
   }
@@ -57,15 +57,26 @@ def _minutes(delta) -> int:
     return int(delta.total_seconds() // 60)
 
 
+def _pick_text(texts: list[dict] | None) -> str:
+    """Norwegian text if there is one, otherwise the first; whitespace collapsed."""
+    texts = texts or []
+    nb = [t for t in texts if t.get("language") in ("no", "nb", "nob")]
+    value = (nb or texts or [{}])[0].get("value") or ""
+    return " ".join(value.split())
+
+
 def _situations(leg: dict) -> list[str]:
-    texts = []
+    result = []
     for sit in leg.get("situations") or []:
-        summaries = sit.get("summary") or []
-        # Prefer Norwegian, fall back to whatever is there
-        nb = [s["value"] for s in summaries if s.get("language") in ("no", "nb", "nob")]
-        text = (nb or [s["value"] for s in summaries])[:1]
-        texts.extend(text)
-    return texts
+        text = _pick_text(sit.get("summary"))
+        # Some operators (Norled) only send a label like "Ruteinfo: " as the
+        # summary and put the message itself in the description
+        if not text or text.endswith(":"):
+            description = _pick_text(sit.get("description"))
+            text = f"{text} {description}".strip() if description else ""
+        if text and text not in result:
+            result.append(text)
+    return result
 
 
 def _transit_legs(pattern: dict) -> list[dict]:
