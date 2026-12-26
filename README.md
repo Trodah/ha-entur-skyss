@@ -1,20 +1,43 @@
 # ha-entur-skyss
 
-> **🇳🇴 Norsk oppsummering:** Denne Home Assistant-integrasjonen viser sanntids avgangstider fra [Entur](https://entur.no) sitt API. Utviklet og testet med [Skyss](https://www.skyss.no) i Bergen, men fungerer med alle norske holdeplasser i Entur-nettverket. Installeres enkelt via HACS med et moderne UI-oppsett (ingen YAML nødvendig for selve integrasjonen), og viser linjenummer, destinasjon og minutter til avgang — oppdatert hvert 45. sekund. Nytt i 1.2.0: **reise fra A til B** — søk opp to holdeplasser, og sensoren viser neste reiser med bytter, varsler om stramme bytter og lang venting, finner den kritiske avgangen (f.eks. hurtigbåten) og sier fra når det er siste mulighet i dag. Se seksjonen [Template sensors](#template-sensors) lenger ned for hvordan du kan lage kombinerte sensorer for dashboard eller talemeldinger. Vil du ha en ferdig avgangstavle på nettbrett, finnes det et eget dashboardkort: [Entur Skyss Card](https://github.com/Trodah/entur-skyss-card).
+**See when the next bus leaves, right in Home Assistant.** Add the stops you use, and get one sensor per stop with line number, destination and minutes until departure — in real time from [Entur](https://entur.no). Works with bus, light rail, train, tram, metro and boat at any Norwegian stop.
 
-Home Assistant integration for real-time departures via the [Entur](https://entur.no) API. Developed and tested with [Skyss](https://www.skyss.no) in Bergen, but works with any Norwegian stop in the Entur network.
+![Next departures from a stop](custom_components/ha_entur_skyss/docs/dashboard_markdown_card.png)
+
+> **🇳🇴 Norsk oppsummering:** Se når neste buss går, rett i Home Assistant. Legg inn holdeplassene du bruker, så får du én sensor per holdeplass med linjenummer, destinasjon og minutter til avgang — i sanntid fra [Entur](https://entur.no), oppdatert hvert 45. sekund. Fungerer for alle norske holdeplasser, f.eks. med [Skyss](https://www.skyss.no) i Vestland og [AtB](https://www.atb.no) i Trøndelag. Installeres via HACS og settes opp i brukergrensesnittet, uten YAML.
+>
+> **Kom i gang:** Finn holdeplassens ID på [stoppested.entur.org](https://stoppested.entur.org), gå til **Innstillinger → Enheter og tjenester → Legg til integrasjon → Entur Skyss**, velg **Avgangstavle for ett stoppested** og lim inn ID-en. Gjenta for hver holdeplass. Vil du ha en ferdig avgangstavle på nettbrett, finnes dashboardkortet [Entur Skyss Card](https://github.com/Trodah/entur-skyss-card).
+>
+> Trenger du mer, kan du også følge en [reise fra A til B](#trips-from-a-to-b) med bytter.
+
+### Works with your bus company
+
+| <img src="custom_components/ha_entur_skyss/docs/entur_skyss.png" alt="Skyss" width="80"> | <img src="custom_components/ha_entur_skyss/docs/atb.png" alt="AtB" width="80"> | 🚏 |
+|:---:|:---:|:---:|
+| **[Skyss](https://www.skyss.no)** | **[AtB](https://www.atb.no)** | **All the others** |
+| Bergen and Vestland | Trondheim and Trøndelag | Any Norwegian stop in Entur |
+
+Despite the name, the integration is not limited to Skyss. It was developed with Skyss in Bergen and is also used with AtB in Trøndelag.
+
+### Quick start
+
+1. [Install](#installation) the integration from HACS and restart Home Assistant
+2. Find the ID of your stop at [stoppested.entur.org](https://stoppested.entur.org), e.g. `NSR:StopPlace:62356` ([more about IDs](#finding-your-stop-id))
+3. Go to **Settings → Devices & Services → Add Integration → Entur Skyss**, choose **Departure board for one stop** and paste the ID
+4. Repeat for every stop you want to follow
+5. Show the departures on your [dashboard](#dashboard-cards)
+
+The sensor's state is the number of minutes until the next departure. The list of upcoming departures is in the `departures` attribute.
 
 ### Features
 
-- Real-time departures from any Entur stop (NSR stop ID)
-- Supports both full stops (`NSR:StopPlace:`) and individual platforms (`NSR:Quay:`, `SKY:Quay:`)
-- Shows line number, destination and minutes until departure
-- Configurable number of departures (1–20)
-- **Trips from A to B** (new in 1.2.0): next journeys with changes, tight changes, long waits and ticket validity — see [Trips](#trips-from-a-to-b)
-- Automatically fetches stop name from the Entur API
+- Next departures in real time, with line number, destination and minutes left
+- As many stops as you need, one sensor for each
+- A whole stop, or just one platform if you only want one direction
+- 1–20 departures per stop
+- Set up in the UI, no YAML needed. Name and number of departures can be changed later
 - Updates every 45 seconds (as recommended by Entur)
-- Supports multiple stops — add as many as you need
-- Display name and number of departures can be changed later without deleting the integration
+- Optional: [trips from A to B](#trips-from-a-to-b) with changes, for journeys where one stop isn't enough
 
 ### Related integrations
 
@@ -48,7 +71,9 @@ All three work great together!
 
 1. Go to **Settings → Devices & Services → Add Integration**
 2. Search for **Entur Skyss**
-3. Enter the stop ID for your stop or platform
+3. Choose **Departure board for one stop**
+4. Enter the ID of your stop or platform. Display name and number of departures are optional
+5. Repeat for each stop you want to follow
 
 Valid ID formats:
 
@@ -70,7 +95,130 @@ Valid ID formats:
 
 Display name and number of departures can be changed at any time without deleting the integration: go to **Settings → Devices & Services → Entur Skyss**, click the stop you want to change, and select **Configure**. The stop/quay ID itself cannot be changed here — to monitor a different stop, add a new integration instance.
 
+### Dashboard cards
+
+Replace `sensor.entur_bergen_busstasjon` with your own sensor (find it under **Developer Tools → States**).
+
+| I want … | Use | Extra install |
+|---|---|---|
+| a full departure board that tells me when to leave | [Entur Skyss Card](#entur-skyss-card) | Entur Skyss Card |
+| a simple list of the next departures | [Simple table](#simple-table) | None |
+| something small and compact | [More examples](#more-examples) | Mushroom |
+
+#### Entur Skyss Card
+
+The companion card made for this integration. Enter your walking time, and it counts down to when you need to leave. It has five themes and is set up in a visual editor.
+
+[![Entur Skyss Card](https://raw.githubusercontent.com/Trodah/entur-skyss-card/main/docs/modern.png)](https://github.com/Trodah/entur-skyss-card)
+
+**[Installation, examples and all options →](https://github.com/Trodah/entur-skyss-card#readme)**
+
+#### Simple table
+
+Works in any Home Assistant installation: add a **Markdown** card and paste this.
+
+![Markdown card](custom_components/ha_entur_skyss/docs/dashboard_markdown_card.png)
+
+```yaml
+type: markdown
+title: 🚌 Departures
+content: |
+  | Line | Destination | Departure |
+  |------|-------------|-----------|
+  {% for a in state_attr('sensor.entur_bergen_busstasjon', 'departures') or [] -%}
+  | **{{ a.line }}** | {{ a.destination }} | {{ a.minutes }} min |
+  {% endfor %}
+```
+
+#### More examples
+
+The first three require [Mushroom Cards](https://github.com/piitaya/lovelace-mushroom) (available in HACS). In the first two, the color changes with the time left: teal (> 5 min), orange (3–5 min), red (≤ 2 min).
+
+<details>
+<summary><b>Compact card</b> — the next two departures</summary>
+
+![Mushroom card](custom_components/ha_entur_skyss/docs/dashboard_card.png)
+
+```yaml
+type: custom:mushroom-template-card
+entity: sensor.entur_bergen_busstasjon
+primary: >
+  {% set d = state_attr(entity, 'departures') %}
+  {% if d %}Linje {{ d[0].line }} → {{ d[0].destination }}{% endif %}
+secondary: >
+  {% set d = state_attr(entity, 'departures') %}
+  {% if d %}{{ d[0].minutes }} min{% endif %}
+  {% if d and d|length > 1 %}· Neste: linje {{ d[1].line }} om {{ d[1].minutes }} min{% endif %}
+icon: mdi:bus-clock
+color: >
+  {% set m = states(entity)|int(99) %}
+  {{ 'red' if m <= 2 else 'orange' if m <= 5 else 'teal' }}
+```
+
+</details>
+
+<details>
+<summary><b>Badge</b> — just the next departure</summary>
+
+![Mushroom badge](custom_components/ha_entur_skyss/docs/dashboard_badge.png)
+
+```yaml
+type: custom:mushroom-template-badge
+entity: sensor.entur_bergen_busstasjon
+icon: mdi:bus
+label: >
+  {% set d = state_attr(entity, 'departures') %}
+  {% if d %}Linje {{ d[0].line }}{% endif %}
+content: "{{ states(entity) }} min"
+color: >
+  {% set m = states(entity)|int(99) %}
+  {{ 'red' if m <= 2 else 'orange' if m <= 5 else 'teal' }}
+```
+
+</details>
+
+<details>
+<summary><b>Card with a company logo</b> — e.g. Skyss or AtB</summary>
+
+Save the logo ([Skyss](custom_components/ha_entur_skyss/docs/entur_skyss.png) or [AtB](custom_components/ha_entur_skyss/docs/atb.png)) in `config/www/pictures/`, and use the file name in `picture`.
+
+```yaml
+type: custom:mushroom-template-card
+entity: sensor.entur_bergen_busstasjon
+primary: Neste buss mot byen
+secondary: >
+  {% set d = state_attr(entity, 'departures') %}
+  {% if d %}Linje {{ d[0].line }} om {{ d[0].minutes }} min{% endif %}
+picture: /local/pictures/atb.png
+vertical: true
+```
+
+</details>
+
+<details>
+<summary><b>Text sensor</b> — one readable sentence, for voice announcements or a single line on the dashboard</summary>
+
+Add this to `templates.yaml` (or under `template:` in `configuration.yaml`). Give each sensor its own `unique_id`.
+
+```yaml
+- sensor:
+    - name: "Neste buss mot byen"
+      unique_id: neste_buss_mot_byen
+      state: >
+        {% set d = state_attr('sensor.entur_bergen_busstasjon', 'departures') %}
+        {% if d %}
+        Linje {{ d[0].line }} mot {{ d[0].destination }} om {{ d[0].minutes }} min (kl. {{ d[0].departure_time[11:16] }}).
+        {% if d|length > 1 %}Neste: linje {{ d[1].line }} mot {{ d[1].destination }} om {{ d[1].minutes }} min.{% endif %}
+        {% else %}
+        Ingen avganger
+        {% endif %}
+```
+
+</details>
+
 ### Trips from A to B
+
+An optional extra for journeys with changes. If you only want to see the next bus from a stop, you can skip this section.
 
 Add the integration again and choose **Trip from A to B**. Type the stop names (e.g. `Værnes` and `Rissa skysstasjon`), then pick the right matches. The sensor (`sensor.entur_reise_<name>`) updates every 2 minutes; its state is minutes until the next trip starts.
 
@@ -96,147 +244,6 @@ Attributes: `from`, `to`, `next_start`, `next_trip_today` and `trips`. Each trip
 | `cancelled`, `situations` | Any leg cancelled / disruption messages |
 
 Trips arriving at the same time are merged into the one that leaves last (least waiting); if that one has a tight change, the latest safe alternative is kept too. The `trips` attribute is not stored in the recorder.
-
-### Dashboard cards
-
-#### Entur Skyss Card (companion card)
-
-[Entur Skyss Card](https://github.com/Trodah/entur-skyss-card) is a full-screen departure board made for this integration, built for wall-mounted tablets. Enter your walking time to the stop, and it counts down to when you need to leave. It has five themes and a visual card editor.
-
-[![Entur Skyss Card](https://raw.githubusercontent.com/Trodah/entur-skyss-card/main/docs/modern.png)](https://github.com/Trodah/entur-skyss-card)
-
-The card is installed separately: in HACS, go to **⋮ → Custom repositories**, add `https://github.com/Trodah/entur-skyss-card` with type **Dashboard**, then install **Entur Skyss Card** and reload the browser.
-
-```yaml
-type: custom:entur-skyss-card
-entity: sensor.entur_bergen_busstasjon
-walk_minutes: 5
-fullscreen: true
-```
-
-See the [card's README](https://github.com/Trodah/entur-skyss-card#configuration) for all options.
-
-#### Other card examples
-
-The examples below use standard or Mushroom cards. Replace the entity ID with your own (find it under **Developer Tools → States**).
-
-#### Markdown table card
-
-![Markdown card](custom_components/ha_entur_skyss/docs/dashboard_markdown_card.png)
-
-```yaml
-type: markdown
-title: 🚌 Departures
-content: |
-  {% set d = state_attr('sensor.entur_bergen_busstasjon', 'departures') %}
-  | Line | Destination | Departure |
-  |------|-------------|-----------|
-  {% for a in d -%}
-  | **{{ a.line }}** | {{ a.destination }} | {{ a.minutes }} min |
-  {% endfor %}
-```
-
-#### Mushroom badge
-
-Compact badge showing the next departure. Color changes automatically: teal (> 5 min), orange (2–5 min), red (< 2 min).
-
-![Mushroom badge](custom_components/ha_entur_skyss/docs/dashboard_badge.png)
-
-Requires [Mushroom Cards](https://github.com/piitaya/lovelace-mushroom) (available in HACS).
-
-```yaml
-type: custom:mushroom-template-badge
-icon: mdi:bus
-color: >
-  {% set d = state_attr('sensor.entur_bergen_busstasjon', 'departures') %}
-  {% if d %}
-    {% set m = d[0].minutes %}
-    {% if m <= 2 %}red{% elif m <= 5 %}orange{% else %}teal{% endif %}
-  {% endif %}
-label: >
-  {% set d = state_attr('sensor.entur_bergen_busstasjon', 'departures') %}
-  {% if d %}Linje {{ d[0].line }}{% endif %}
-content: >
-  {% set d = state_attr('sensor.entur_bergen_busstasjon', 'departures') %}
-  {% if d %}{{ d[0].minutes }} min{% endif %}
-```
-
-#### Mushroom template card
-
-Shows the next two departures with color indicator.
-
-![Mushroom card](custom_components/ha_entur_skyss/docs/dashboard_card.png)
-
-Requires [Mushroom Cards](https://github.com/piitaya/lovelace-mushroom) (available in HACS).
-
-```yaml
-type: custom:mushroom-template-card
-entity: sensor.entur_bergen_busstasjon
-primary: >
-  {% set d = state_attr('sensor.entur_bergen_busstasjon', 'departures') %}
-  {% if d %}Linje {{ d[0].line }} → {{ d[0].destination }}{% endif %}
-secondary: >
-  {% set d = state_attr('sensor.entur_bergen_busstasjon', 'departures') %}
-  {% if d and d|length > 1 %}
-    {{ d[0].minutes }} min · Neste: linje {{ d[1].line }} om {{ d[1].minutes }} min
-  {% endif %}
-icon: mdi:bus-clock
-icon_color: >
-  {% set d = state_attr('sensor.entur_bergen_busstasjon', 'departures') %}
-  {% if d %}
-    {% set m = d[0].minutes %}
-    {% if m <= 2 %}red{% elif m <= 5 %}orange{% else %}teal{% endif %}
-  {% endif %}
-```
-
-#### Mushroom picture card (with template sensors)
-
-Compact card with a custom picture, pairs well with the [template sensors](#template-sensors) below — combines the next two departures into one readable line.
-
-![Mushroom picture card](custom_components/ha_entur_skyss/docs/entur_skyss.png)
-
-Requires [Mushroom Cards](https://github.com/piitaya/lovelace-mushroom) (available in HACS). Replace `entity` with your own template sensor, and `picture` with a path to your own image under `config/www/` (e.g. a stop or bus company logo — the Skyss icon above is available at [`docs/entur_skyss.png`](custom_components/ha_entur_skyss/docs/entur_skyss.png), copy it to `config/www/pictures/skyss.png` in your HA install).
-
-```yaml
-type: custom:mushroom-template-card
-entity: sensor.neste_buss_mot_byen
-primary: Neste buss mot byen
-secondary: '{{ states(''sensor.neste_buss_mot_byen'') }}'
-picture: /local/pictures/skyss.png
-multiline_secondary: true
-vertical: true
-grid_options:
-  columns: 6
-  rows: auto
-```
-
-### Template sensors
-
-You can combine multiple stop sensors into a single, human-readable template sensor — useful for a compact dashboard line or a voice announcement. Add this to your `templates.yaml` (or under `template:` in `configuration.yaml`), replacing the entity IDs and `unique_id` values with your own:
-
-```yaml
-- sensor:
-    # ENTUR SKYSS INTEGRASJON
-    - name: "Neste buss fra Holdeplass 1"
-      unique_id: "REPLACE-WITH-YOUR-OWN-UUID"
-      state: >
-        {% set d = state_attr('sensor.entur_holdeplass_1', 'departures') %}
-        {% if d %}
-        Linje {{ d[0].line }} mot {{ d[0].destination }} om {{ d[0].minutes }} min (kl. {{ d[0].departure_time[11:16] }}).
-        Neste: linje {{ d[1].line }} mot {{ d[1].destination }} om {{ d[1].minutes }} min.
-        {% endif %}
-
-    - name: "Neste buss fra Holdeplass 2"
-      unique_id: "REPLACE-WITH-YOUR-OWN-UUID"
-      state: >
-        {% set d = state_attr('sensor.entur_holdeplass_2', 'departures') %}
-        {% if d %}
-        Linje {{ d[0].line }} mot {{ d[0].destination }} om {{ d[0].minutes }} min (kl. {{ d[0].departure_time[11:16] }}).
-        Neste: linje {{ d[1].line }} mot {{ d[1].destination }} om {{ d[1].minutes }} min.
-        {% endif %}
-```
-
-> **Tip:** Generate a fresh UUID for each `unique_id` (e.g. `uuidgen` on Linux/macOS, or any online UUID generator) — it must be unique across your whole Home Assistant instance. Replace `sensor.entur_holdeplass_1` / `sensor.entur_holdeplass_2` with the actual entity IDs of your Entur Skyss sensors (find them under **Developer Tools → States**).
 
 ### Troubleshooting
 
@@ -267,6 +274,10 @@ logger:
 ```
 
 ---
+
+## Disclaimer
+
+This is an unofficial hobby project, not made or endorsed by Entur, Skyss or AtB. Names and logos belong to their respective owners.
 
 ## License
 
