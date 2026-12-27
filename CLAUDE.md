@@ -8,7 +8,7 @@ A Home Assistant custom component that fetches real-time departures from the Ent
 
 ## Validation
 
-Run the unit tests with `python3 -m unittest discover -s tests` (standard library only; Home Assistant and aiohttp are stubbed). There is no build step. GitHub Actions also validates on push/PR:
+Run the unit tests with `python3 -m unittest discover -s tests` (standard library only; Home Assistant and aiohttp are stubbed). There is no build step. GitHub Actions runs them on push/PR, along with:
 
 - **hassfest** — checks HA integration manifest and structure
 - **HACS validate** — checks HACS compatibility
