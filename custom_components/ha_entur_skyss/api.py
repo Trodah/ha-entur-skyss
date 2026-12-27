@@ -1,6 +1,7 @@
 """Minimal client for the Entur Journey Planner and Geocoder APIs."""
 from __future__ import annotations
 
+from collections import Counter
 from typing import Any
 
 import aiohttp
@@ -146,13 +147,18 @@ async def async_fetch_platforms(
     """List the platforms of a stop place. Returns [{id, name, label}].
 
     The label says where the platform leads, e.g. "B → Bergen sentrum (1)".
+    Platforms that share a code get names that tell them apart.
     """
     stop = await async_fetch_stop(hass, stop_id, PLATFORM_FIELDS)
     if stop is None:
         return []
 
+    quays = stop.get("quays") or []
+    codes = Counter((quay.get("publicCode") or "").strip() for quay in quays)
+
     platforms = []
-    for quay in stop.get("quays") or []:
+    ambiguous = []  # platforms sharing a code: (platform, has a destination)
+    for quay in quays:
         code = (quay.get("publicCode") or "").strip()
         destinations = [
             (call.get("destinationDisplay") or {}).get("frontText")
@@ -171,10 +177,18 @@ async def async_fetch_platforms(
         name = stop.get("name") or stop_id
         if code:
             name = f"{name} {code}"
-        elif destinations:
+        if destinations and (not code or codes[code] > 1):
             name = f"{name} – {destinations[0]}"
+        platform = {"id": quay["id"], "name": name, "label": label}
+        if codes[code] > 1:
+            ambiguous.append((platform, bool(destinations)))
         # Platforms without departures the next week go last
         order = (not destinations, not code.isdigit(), int(code) if code.isdigit() else 0, code)
-        platforms.append((order, {"id": quay["id"], "name": name, "label": label}))
+        platforms.append((order, platform))
+
+    names = Counter(platform["name"] for _, platform in platforms)
+    for platform, has_destination in ambiguous:
+        if not has_destination or names[platform["name"]] > 1:
+            platform["name"] += f" ({platform['id'].rsplit(':', 1)[-1]})"
 
     return [platform for _, platform in sorted(platforms, key=lambda item: item[0])]
