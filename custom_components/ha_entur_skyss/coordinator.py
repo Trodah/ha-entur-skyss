@@ -165,14 +165,19 @@ class TripCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             last = trip.needs_later_check(result, now)
             if last:
                 after = (datetime.fromisoformat(last) + timedelta(minutes=1)).isoformat()
-                later = await self._query(after, 3)
-                result = trip.parse_trips(
-                    data,
-                    now,
-                    later_checked=True,
-                    later_start=trip.first_start(later),
-                    **self._settings,
-                )
+                try:
+                    later = await self._query(after, 3)
+                except EnturApiError as err:
+                    # The trips themselves are fine; only "last today" is unknown
+                    _LOGGER.debug("Search for later trips failed, keeping trips: %s", err)
+                else:
+                    result = trip.parse_trips(
+                        data,
+                        now,
+                        later_checked=True,
+                        later_start=trip.first_start(later),
+                        **self._settings,
+                    )
         except EnturApiError as err:
             raise UpdateFailed(f"Entur API error: {err}") from err
         except (KeyError, TypeError, ValueError) as err:
