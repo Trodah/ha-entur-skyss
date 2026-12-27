@@ -1,6 +1,7 @@
 """Config flow for Entur Skyss integration."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import voluptuous as vol
@@ -44,6 +45,8 @@ from .const import (
     TYPE_DEPARTURES,
     TYPE_TRIP,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 VALID_PREFIXES = ("NSR:StopPlace:", "NSR:Quay:", "SKY:Quay:")
 
@@ -161,39 +164,35 @@ class EnturSkyssConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         )
 
     async def _async_select_stop(self, stop_id: str) -> None:
-        """Remember the chosen stop and look up its platforms."""
+        """Remember the chosen stop and look up its platforms.
+
+        The platforms only add a choice of direction, so setup goes on without them.
+        """
         self._stop = next(s for s in self._stops if s["id"] == stop_id)
-        self._platforms = (
-            []
-            if ":Quay:" in stop_id
-            else await async_fetch_platforms(self.hass, stop_id)
-        )
+        self._platforms = []
+        if ":Quay:" in stop_id:
+            return
+        try:
+            self._platforms = await async_fetch_platforms(self.hass, stop_id)
+        except EnturApiError as err:
+            _LOGGER.warning("Could not fetch platforms for %s: %s", stop_id, err)
 
     async def async_step_departures_pick(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
         """Departure board, step 2: pick the stop when several match."""
-        errors: dict[str, str] = {}
-
         if user_input is not None:
-            try:
-                await self._async_select_stop(user_input[CONF_STOP_ID])
-            except EnturApiError:
-                errors["base"] = "cannot_connect"
-            else:
-                return await self.async_step_departures_settings()
+            await self._async_select_stop(user_input[CONF_STOP_ID])
+            return await self.async_step_departures_settings()
 
         schema = vol.Schema(
             {
                 vol.Required(
-                    CONF_STOP_ID,
-                    default=(user_input or {}).get(CONF_STOP_ID, self._stops[0]["id"]),
+                    CONF_STOP_ID, default=self._stops[0]["id"]
                 ): _stop_select(self._stops),
             }
         )
-        return self.async_show_form(
-            step_id="departures_pick", data_schema=schema, errors=errors
-        )
+        return self.async_show_form(step_id="departures_pick", data_schema=schema)
 
     async def async_step_departures_settings(
         self, user_input: dict[str, Any] | None = None
